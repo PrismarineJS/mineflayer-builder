@@ -1,4 +1,4 @@
-const { goals, Movements } = require('../mineflayer-pathfinder')
+const { goals, Movements } = require('mineflayer-pathfinder')
 
 const interactable = require('./lib/interactable.json')
 
@@ -64,13 +64,13 @@ function inject (bot) {
           const faces = build.getPossibleDirections(action.state, action.pos)
           for (const face of faces) {
             const block = bot.blockAt(action.pos.plus(face))
-            console.log(face, action.pos.plus(face), block.name)
+            console.log(face, action.pos.plus(face), block ? block.name : 'null')
           }
 
           const { facing, is3D } = build.getFacing(action.state, properties.facing)
           const goal = new goals.GoalPlaceBlock(action.pos, bot.world, {
             faces,
-            facing: facing,
+            facing,
             facing3D: is3D,
             half
           })
@@ -89,14 +89,18 @@ function inject (bot) {
           bot.lookAt(faceAndRef.to, true)
 
           const refBlock = bot.blockAt(faceAndRef.ref)
-          const sneak = interactable.indexOf(refBlock.name) > 0
+          if (!refBlock) { throw new Error('no reference block') }
+          const sneak = interactable.includes(refBlock.name)
           const delta = faceAndRef.to.minus(faceAndRef.ref)
           if (sneak) bot.setControlState('sneak', true)
-          await bot._placeBlockWithOptions(refBlock, faceAndRef.face.scaled(-1), { half, delta })
-          if (sneak) bot.setControlState('sneak', false)
+          try {
+            await bot._placeBlockWithOptions(refBlock, faceAndRef.face.scaled(-1), { half, delta })
+          } finally {
+            if (sneak) bot.setControlState('sneak', false)
+          }
 
           const block = bot.world.getBlock(action.pos)
-          if (block.stateId !== action.state) {
+          if (block && block.stateId !== action.state) {
             console.log('expected', properties)
             console.log('got', block.getProperties())
           }
